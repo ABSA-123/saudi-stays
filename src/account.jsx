@@ -1,7 +1,7 @@
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { getBookings, supabase } from './api.js'
+import { getAdminBookings, getBookings, supabase } from './api.js'
 import { formatPrice, formatStayDate, nightCount } from './booking.js'
 import { useAuth, useResource } from './shared.jsx'
 
@@ -9,7 +9,7 @@ const intendedPageKey = 'saudi-stays:sign-in-return'
 
 function returnPage(path) {
   return typeof path === 'string' &&
-    (/^\/stays\/[a-f0-9-]{36}$/i.test(path) || ['/account', '/admin/listings/new', '/my-bookings'].includes(path))
+    (/^\/stays\/[a-f0-9-]{36}$/i.test(path) || ['/account', '/admin/listings/new', '/admin/bookings', '/my-bookings'].includes(path))
     ? path : '/'
 }
 
@@ -150,6 +150,33 @@ export function MyBookings() {
         </ul>
       )}
       {data?.length === 0 && <p className="status-box">You haven’t booked a stay yet. <Link className="text-link" to="/">Explore stays</Link></p>}
+    </section>
+  )
+}
+
+export function AdminBookings() {
+  const { data, error, loading, retry } = useResource(getAdminBookings)
+
+  return (
+    <section className="frame section">
+      <h1 className="page-title">Bookings</h1>
+      {loading && <p className="status-box" role="status">Loading bookings…</p>}
+      {error && <p className="status-box" role="alert">Bookings couldn’t load. <button className="text-button" onClick={retry}>Try again</button></p>}
+      {data?.length > 0 && (
+        <ul className="booking-list admin-booking-list">
+          {data.map(({ id, stay_title: title, booked_by: name, check_in: checkIn, check_out: checkOut }) => (
+            <li className="panel" key={id}>
+              <dl className="admin-booking">
+                <div><dt>Stay</dt><dd><strong>{title}</strong></dd></div>
+                <div><dt>Booked by</dt><dd>{name || 'Name unavailable'}</dd></div>
+                <div><dt>Check-in</dt><dd><time dateTime={checkIn}>{formatStayDate(checkIn)}</time></dd></div>
+                <div><dt>Checkout</dt><dd><time dateTime={checkOut}>{formatStayDate(checkOut)}</time></dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data?.length === 0 && <p className="status-box">There are no bookings yet.</p>}
     </section>
   )
 }

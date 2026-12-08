@@ -1,8 +1,9 @@
 import { ArrowLeft, ArrowRight, MapPin, Users } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { createBooking, geoapifyKey, getAddress, getListing, listingPhotoUrls, publishListing, supabase } from './api.js'
-import { formatPrice, nightCount, todayInSaudiArabia, validateBooking } from './booking.js'
+import { createBooking, geoapifyKey, getAddress, getListing, getUnavailableDates, listingPhotoUrls, publishListing, supabase } from './api.js'
+import { AvailabilityCalendar } from './AvailabilityCalendar.jsx'
+import { formatPrice, nightCount, overlapsUnavailableNights, todayInSaudiArabia, validateBooking } from './booking.js'
 import { useAuth, useResource } from './shared.jsx'
 import { PhotoPicker, StayGallery } from './StayPhotos.jsx'
 
@@ -34,7 +35,12 @@ function StayDetailsContent({ id }) {
         </div>
         <StayGallery title={stay.title} urls={listingPhotoUrls(stay)} />
         <div className="detail-content">
-          <BookingPanel stay={stay} />
+          {supabase ? <BookingPanel stay={stay} /> : (
+            <aside className="panel booking-panel" aria-labelledby="booking-heading">
+              <BookingHeading stay={stay} />
+              <p className="muted">This sample stay is available to browse.</p>
+            </aside>
+          )}
           <div className="stay-description">
             <h2>About this stay</h2>
             <p>{stay.description}</p>
@@ -53,30 +59,49 @@ function StayDetailsContent({ id }) {
   )
 }
 
+function BookingHeading({ stay }) {
+  return <>
+    <h2 id="booking-heading">Book this stay</h2>
+    <p className="nightly"><strong>{formatPrice(stay.nightly_rate_halalas)}</strong> <span className="muted">/ night</span></p>
+  </>
+}
+
 function BookingPanel({ stay }) {
   const { user, ready, isAdmin } = useAuth()
   const navigate = useNavigate()
-  const [checkIn, setCheckIn] = useState('')
-  const [checkOut, setCheckOut] = useState('')
+  const today = todayInSaudiArabia()
+  const loadAvailability = useCallback((signal) => getUnavailableDates(stay.id, signal), [stay.id])
+  const { data: unavailable, loading, error: availabilityError, retry } = useResource(loadAvailability)
+  const [month, setMonth] = useState(() => today.slice(0, 7))
+  const [selection, setSelection] = useState({ checkIn: '', checkOut: '' })
   const [guestCount, setGuestCount] = useState('1')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const today = todayInSaudiArabia()
+  const { checkIn, checkOut } = selection
+  const canBook = ready && user && !isAdmin
   const nights = nightCount(checkIn, checkOut)
   const guests = Number(guestCount)
 
   async function submit(event) {
     event.preventDefault()
-    if (pending) return
+    if (!canBook || !unavailable || pending) return
     const validation = validateBooking({ checkIn, checkOut, guests }, stay.max_guests)
     setError(validation)
     if (validation) return
+    if (overlapsUnavailableNights(checkIn, checkOut, unavailable)) {
+      setError('Those nights are already booked. Choose different dates.')
+      return
+    }
     setPending(true)
     try {
       const booking = await createBooking({ listingId: stay.id, checkIn, checkOut, guests })
       navigate('/my-bookings', { state: { confirmedId: booking.id } })
     } catch (bookingError) {
-      if (bookingError.code === '23P01') setError('Those nights are already booked. Choose different dates.')
+      if (bookingError.code === '23P01') {
+        setSelection({ checkIn: '', checkOut: '' })
+        setError('Those nights are already booked. Choose different dates.')
+        retry()
+      }
       else if (bookingError.code === '22023') setError('Check the dates and guest count, then try again.')
       else setError('Your booking couldn’t be confirmed. Check My bookings before trying again.')
     } finally {
@@ -86,26 +111,25 @@ function BookingPanel({ stay }) {
 
   return (
     <aside className="panel booking-panel" aria-labelledby="booking-heading">
-      <h2 id="booking-heading">Book this stay</h2>
-      <p className="nightly"><strong>{formatPrice(stay.nightly_rate_halalas)}</strong> <span className="muted">/ night</span></p>
-      {!supabase && <p className="muted">This sample stay is available to browse.</p>}
-      {supabase && !ready && <p className="muted" role="status">Checking your session…</p>}
-      {supabase && ready && !user && (
-        <Link className="button" to="/sign-in" state={{ backTo: `/stays/${stay.id}` }}>Sign in to book <ArrowRight size={17} aria-hidden="true" /></Link>
-      )}
-      {ready && isAdmin && <p className="muted">Tourist accounts can book stays.</p>}
-      {ready && user && !isAdmin && (
-        <form className="form-stack" onSubmit={submit}>
-          <div className="field-pair">
-            <label>Check-in<input type="date" required min={today} max="9999-12-30" value={checkIn} onChange={(event) => setCheckIn(event.target.value)} /></label>
-            <label>Checkout<input type="date" required min={checkIn || today} max="9999-12-31" value={checkOut} onChange={(event) => setCheckOut(event.target.value)} /></label>
-          </div>
-          <label>Guests<input type="number" min="1" max={stay.max_guests} required value={guestCount} onChange={(event) => setGuestCount(event.target.value)} /></label>
+      <BookingHeading stay={stay} />
+      <form className="form-stack" onSubmit={submit}>
+        <h3 className="availability-heading">Availability</h3>
+        {loading && <p className="muted" role="status">Checking availability…</p>}
+        {availabilityError && <p className="status-box" role="alert">Availability couldn’t load. <button type="button" className="text-button" onClick={retry}>Try again</button></p>}
+        {unavailable && <AvailabilityCalendar today={today} month={month} onMonthChange={setMonth} unavailable={unavailable} disabled={pending} selection={selection} onSelect={canBook ? (dates) => {
+          setSelection(dates)
+          setError('')
+        } : undefined} />}
+        {!ready && <p className="muted" role="status">Checking your session…</p>}
+        {ready && !user && <Link className="button" to="/sign-in" state={{ backTo: `/stays/${stay.id}` }}>Sign in to book <ArrowRight size={17} aria-hidden="true" /></Link>}
+        {ready && isAdmin && <p className="muted">Tourist accounts can book stays.</p>}
+        {canBook && <>
+          <label>Guests<input type="number" min="1" max={stay.max_guests} required disabled={pending} value={guestCount} onChange={(event) => setGuestCount(event.target.value)} /></label>
           {nights > 0 && <p className="total" aria-live="polite"><span>Total for {nights} {nights === 1 ? 'night' : 'nights'}</span><strong>{formatPrice(nights * stay.nightly_rate_halalas)}</strong></p>}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="button" type="submit" disabled={pending}>{pending ? 'Confirming…' : 'Confirm booking'} <ArrowRight size={17} aria-hidden="true" /></button>
-        </form>
-      )}
+          <button className="button" type="submit" disabled={!unavailable || !checkOut || pending}>{pending ? 'Confirming…' : 'Confirm booking'} <ArrowRight size={17} aria-hidden="true" /></button>
+        </>}
+      </form>
     </aside>
   )
 }

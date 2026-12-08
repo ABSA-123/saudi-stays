@@ -241,6 +241,44 @@ textarea { resize: vertical; }
 .nightly { margin: 0.45rem 0 1rem; font-variant-numeric: tabular-nums; }
 .nightly strong { font-size: 1.42rem; }
 .booking-panel .button { justify-self: start; }
+.availability-heading { font-size: 0.93rem; font-weight: 800; }
+.availability-calendar { display: grid; gap: 0.55rem; }
+.calendar-date-fields { gap: 0.5rem; }
+.calendar-date-field {
+  display: grid;
+  min-height: 54px;
+  min-width: 0;
+  gap: 0.12rem;
+  padding: 0.42rem 0.55rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-align: start;
+  font-size: 0.83rem;
+}
+.calendar-date-field span { color: var(--muted); }
+.calendar-date-field[aria-pressed='true'] { background: #edf0e7; border-color: #8c9d8a; }
+.calendar-date-field:disabled { background: #f5f3eb; }
+.calendar-month { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 0.3rem; text-align: center; font-size: 0.92rem; }
+.calendar-month button { display: grid; min-height: 44px; place-items: center; color: var(--forest); background: transparent; border: 1px solid transparent; border-radius: 7px; }
+.calendar-month button:disabled { color: #9a9d93; }
+.calendar-month button:hover:not(:disabled), .calendar-date-field:hover:not(:disabled) { border-color: #8c9d8a; }
+.calendar-days { width: 100%; table-layout: fixed; border-spacing: 0.14rem; text-align: center; font-variant-numeric: tabular-nums; }
+.calendar-days th { padding-bottom: 0.2rem; color: var(--muted); font-size: 0.74rem; }
+.calendar-days th abbr { text-decoration: none; }
+.calendar-days td { padding: 0; }
+.calendar-day { display: grid; width: 100%; min-height: 38px; place-items: center; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 5px; font-size: 0.83rem; font-weight: 690; }
+button.calendar-day:disabled { color: #73776e; }
+.calendar-day.is-past { color: #73776e; }
+.calendar-day.is-taken, .calendar-legend span { color: #5d625a; background: #eae9e4; }
+.calendar-day.is-taken { text-decoration: line-through; }
+button.calendar-day.is-taken:not(:disabled) { border-style: dashed; border-color: #73776e; }
+.calendar-day.is-in-range { background: #edf0e7; }
+button.calendar-day:hover:not(:disabled) { border-color: var(--forest); }
+button.calendar-day[aria-pressed='true'] { color: var(--paper); background: var(--forest); text-decoration: none; }
+.calendar-legend { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.78rem; }
+.calendar-legend span { display: block; width: 0.75rem; height: 0.75rem; border: 1px solid #d1d1c8; border-radius: 3px; }
 .total { display: flex; justify-content: space-between; gap: 0.4rem; padding-top: 0.75rem; border-top: 1px solid var(--line); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
 .map-wrap { min-width: 0; margin-top: 0.35rem; }
 .map-canvas { z-index: 0; height: 290px; background: #e7e8d9; border: 1px solid var(--line); border-radius: 8px; }
@@ -254,6 +292,11 @@ textarea { resize: vertical; }
 .reservation h2 { margin-top: 0.18rem; font-size: 1.15rem; overflow-wrap: anywhere; }
 .reservation h2 a { text-underline-offset: 3px; }
 .reservation-total { white-space: nowrap; }
+.admin-booking-list { max-width: 1000px; }
+.admin-booking { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); gap: 0.8rem 1.5rem; margin: 0; }
+.admin-booking dt { margin-bottom: 0.25rem; color: var(--muted); font-size: 0.83rem; font-weight: 750; }
+.admin-booking dd { margin: 0; overflow-wrap: anywhere; }
+.admin-booking time { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 980px) {
   .frame { width: min(100% - 3rem, 1260px); }
@@ -282,6 +325,7 @@ textarea { resize: vertical; }
   .publish-grid, .detail-content { grid-template-columns: minmax(0, 1fr); }
   .booking-panel { grid-column: 1; }
   .stay-description { grid-row: 2; }
+  .admin-booking { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .section { margin-block: 1.65rem; }
 }
 

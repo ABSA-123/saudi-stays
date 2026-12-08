@@ -95,6 +95,28 @@ export async function getBookings(signal) {
   return data
 }
 
+export async function getUnavailableDates(listingId, signal) {
+  const { data, error } = await supabase.rpc('get_unavailable_dates', { stay_id: listingId }).abortSignal(signal)
+  if (error) throw error
+  return data
+}
+
+export async function getAdminBookings(signal) {
+  const pageSize = 100
+  const bookings = []
+  let page
+  do {
+    const offset = bookings.length
+    const { data, error } = await supabase.rpc('get_admin_bookings')
+      .order('check_in', { ascending: false }).order('id', { ascending: false })
+      .range(offset, offset + pageSize - 1).abortSignal(signal)
+    if (error) throw error
+    page = data
+    bookings.push(...page)
+  } while (page.length === pageSize)
+  return bookings
+}
+
 export async function getAddress({ latitude, longitude }, signal) {
   const url = new URL('https://api.geoapify.com/v1/geocode/reverse')
   url.search = new URLSearchParams({ lat: latitude, lon: longitude, format: 'json', apiKey: geoapifyKey })

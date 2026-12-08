@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { getListings, supabase } from './api.js'
 import { formatPrice } from './booking.js'
-import { Account, MyBookings, SignIn } from './account.jsx'
+import { Account, AdminBookings, MyBookings, SignIn } from './account.jsx'
 import { StayDetails, PublishStay } from './stays.jsx'
 import { AuthProvider, useAuth, useResource } from './shared.jsx'
 
@@ -28,6 +28,7 @@ function Layout() {
             <NavLink to="/" end>Explore</NavLink>
             {user && !isAdmin && <NavLink to="/my-bookings">My bookings</NavLink>}
             {isAdmin && <NavLink to="/admin/listings/new">Publish a stay</NavLink>}
+            {isAdmin && <NavLink to="/admin/bookings">Bookings</NavLink>}
             {user
               ? <NavLink className="nav-account" to="/account">Account</NavLink>
               : <NavLink className="nav-account" to="/sign-in">Sign in</NavLink>}
@@ -42,6 +43,7 @@ function Layout() {
           <Route path="/account" element={<Protected><Account /></Protected>} />
           <Route path="/my-bookings" element={<Protected role="tourist"><MyBookings /></Protected>} />
           <Route path="/admin/listings/new" element={<Protected role="admin"><PublishStay /></Protected>} />
+          <Route path="/admin/bookings" element={<Protected role="admin"><AdminBookings /></Protected>} />
           <Route path="*" element={<PageMessage title="Page not found" text="This page may have moved." />} />
         </Routes>
       </main>
